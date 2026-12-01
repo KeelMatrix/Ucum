@@ -88,7 +88,30 @@ def install_command(line, package, version):
     return len(args) % 2 == 1 and pin == version
 
 
+SHELL_LABELS = {"language-shell", "language-sh", "language-bash", "language-powershell"}
+
+
+def contains_install_example(block, package_id):
+    for code in block.iter("code"):
+        sample = content(code)
+        if not package_id.search(sample):
+            continue
+        if code.get("class", "").lower() in SHELL_LABELS:
+            return True
+        # An inline or mislabeled command with an install verb or version option
+        # must also use a supported shell fence.
+        if any(package_id.search(line) and
+               re.search(r"^[ \t]*(?:[\w.-]+[ \t]+)?install\b|(?:^|\s)--?(?:version|v)\b", line, re.I)
+               for line in sample.splitlines()):
+            return True
+    # Preserve the fence and package checks for recognizable SDK instructions in prose.
+    text = content(block)
+    return re.search(r"\bdotnet(?:\.exe)?\s+(?:add\b|package\s+add\b)", text, re.I) or (
+        package_id.search(text) and re.search(r"\bdotnet\b", text, re.I))
+
+
 def install_examples(doc, package, version):
+    package_id = re.compile(r"(?<![\w.-])" + re.escape(package) + r"(?![\w.-])", re.I)
     in_install = found = False
     sections = 0
     for block in doc:
@@ -98,12 +121,10 @@ def install_examples(doc, package, version):
             if in_install:
                 sections += 1
                 continue
-        command = re.search(r"\bdotnet\b", text, re.I) and (package.lower() in text.lower() or
-                  re.search(r"\bdotnet(?:\.exe)?\s+(?:add\b|package\s+add\b)", text, re.I))
-        if not in_install and not command:
+        if not in_install and not contains_install_example(block, package_id):
             continue
         require(block.tag == "pre" and len(block) == 1 and block[0].tag == "code" and
-                block[0].get("class") in {"language-shell", "language-sh", "language-bash", "language-powershell"},
+                block[0].get("class") in SHELL_LABELS,
                 "Put install commands in a fenced shell example")
         lines = [line for line in text.split("\n") if line.strip(" \t")]
         require(lines and all(install_command(line, package, version) for line in lines),

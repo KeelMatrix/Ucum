@@ -103,6 +103,21 @@ class ContractTests(unittest.TestCase):
             both(True, readme(example))
             both(True, good + "\n## Another project\n\n```sh\n" + example + "\n```\n")
             both(False, good + "\n## Another project\n\n```sh\n" + example.replace("0.1.0", "0.2.0") + "\n```\n")
+        for arguments in ("KeelMatrix.Ucum -Version", "-iD KEELMATRIX.UCUM -vErSiOn"):
+            for version in ("0.1.0", "0.2.0"):
+                fence = f"```powershell\niNsTaLl-PaCkAgE {arguments} {version}\n```\n"
+                both(False, good + "\n" + fence)
+                both(False, good + "\n## Visual Studio\n\n" + fence)
+        for language in ("shell", "sh", "bash", "powershell"):
+            both(False, good + f"\n## Example\n\n```{language}\nother-tool --id='KeelMatrix.Ucum'\n```")
+        outside = good + "\n## Examples\n\n"
+        for language in ("", "text", "pwsh", "PowerShell"):
+            both(False, outside + f"```{language}\nInstall-Package KeelMatrix.Ucum -Version 0.2.0\n```")
+        both(False, outside + "```pwsh\n& $installer -Id KeelMatrix.Ucum -Version 0.2.0\n```")
+        both(False, outside + "> ```powershell\n> other-tool KeelMatrix.Ucum\n> ```")
+        both(True, outside + "```powershell\nInstall-Package KeelMatrix.Ucum.Tools -Version 0.2.0\n```")
+        both(True, outside + "```csharp\nusing KeelMatrix.Ucum;\n```")
+        both(False, good.replace("## Install\n", "## Install\n\nRun this command in the project directory.\n"))
         comment = "<!--\n" + good + "\n-->"
         both(False, comment)
         both(False, good.replace("```shell", "<!--\n```shell") + "-->")
@@ -131,7 +146,11 @@ class ContractTests(unittest.TestCase):
         notes = "## [0.1.0] - 2026-01-01\n\n### Added\n\n- Convert units.\n"
         readme = "## Install\n\n```shell\ndotnet add package KeelMatrix.Ucum --version 0.1.0\n```\n"
         conflict = "\n## Example\n\n```shell\ndotnet package add KeelMatrix.Ucum@0.2.0\n```\n"
+        console = "\n## Visual Studio\n\n```powershell\nInstall-Package KeelMatrix.Ucum -Version 0.2.0\n```\n"
+        supported = "\n## Another project\n\n```sh\ndotnet package add KeelMatrix.Ucum@0.1.0 --project App.csproj\n```\n"
         packed = Path("src", PACKAGE, "README.md")
+        root_doc = Path("README.md").read_text(encoding="utf-8")
+        packed_doc = packed.read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             subprocess.run(["git", "init", "--quiet", tmp], check=True)
@@ -148,14 +167,18 @@ class ContractTests(unittest.TestCase):
                     ("CHANGELOG.md", notes + "  ### Changed\n", readme, readme),
                     ("README.md", notes, "<!--\n" + readme + "-->", readme),
                     ("packed README.md", notes, readme, readme + conflict),
-                    (None, notes, readme, readme)):
+                    ("README.md", notes, root_doc + console, packed_doc),
+                    ("packed README.md", notes, root_doc, packed_doc + console),
+                    (None, notes, root_doc + supported, packed_doc + supported)):
                 with self.subTest(expected=name, notes=changelog):
                     for path, text in (("CHANGELOG.md", changelog), ("README.md", repo_doc), (packed, package_doc)):
                         (root / path).write_text(text, encoding="utf-8")
+                    marker = root / "after-contract"
+                    marker.unlink(missing_ok=True)
                     result = subprocess.run(["pwsh", "-NoProfile", "-File", "build/validate.ps1", "-ReleaseTag", "v0.1.0"],
                                             cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                     self.assertNotEqual(0, result.returncode, result.stdout)
-                    self.assertEqual(name is None, (root / "after-contract").exists(), result.stdout)
+                    self.assertEqual(name is None, marker.exists(), result.stdout)
                     self.assertIn("Package contract passed." if name is None else f"ValueError: {name}:", result.stdout)
 
     def test_required_notices_are_independent_of_available_inputs(self):

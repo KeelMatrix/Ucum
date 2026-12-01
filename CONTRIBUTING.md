@@ -6,6 +6,8 @@ Keep public API changes in the source and API baseline together. Requalify the s
 
 For a release, the tag, evaluated package version, dated changelog heading (`## [x.y.z] - YYYY-MM-DD`) and install examples must agree. For 0.1.0, put a single `### Added` heading and one flat unordered list of descriptive items in the release entry. Use ordinary Markdown. Raw HTML is limited to comments, and front matter is unsupported.
 
-In both READMEs, put the install command under one top-level `## Install` heading in a fenced block labeled `shell`, `sh`, `bash` or `powershell`. Each nonblank line of the block must be one complete package command. Additional examples elsewhere use the same format and version. Use `dotnet add [PROJECT] package` or `dotnet package add` with the package ID and a literal version (`--version VERSION`, `-v VERSION` or `ID@VERSION`). An optional `--project PATH` takes a simple unquoted path when there is no positional project. The check accepts only these options.
+In both READMEs, reserve one top-level `## Install` section for shell examples. Put explanatory prose in another section. Write each example as a top-level fenced block labeled `shell`, `sh`, `bash` or `powershell`. The same command and version rules apply to every shell example that names this package anywhere in either README.
+
+Each nonblank line in an install example must be one complete .NET SDK command. Use `dotnet add [PROJECT] package` or `dotnet package add` with the package ID and a literal version (`--version VERSION`, `-v VERSION` or `ID@VERSION`). An optional `--project PATH` takes a simple unquoted path when there is no positional project. The `powershell` label uses this same SDK syntax.
 
 Submit changes with the affected tests and examples. Report security issues privately. [Security policy](https://github.com/KeelMatrix/Ucum/blob/main/SECURITY.md)
