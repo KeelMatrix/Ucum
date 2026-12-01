@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputPath Condition="'$(TestAsset)' != ''">bin/$(Configuration)/$(TestAsset)/</OutputPath>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/KeelMatrix.Ucum/KeelMatrix.Ucum.csproj" SetTargetFramework="TargetFramework=$(TestAsset)" Condition="'$(TestAsset)' != ''" />
+    <ProjectReference Include="../../src/KeelMatrix.Ucum/KeelMatrix.Ucum.csproj" Condition="'$(TestAsset)' == ''" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <None Update="UcumFunctionalTests.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

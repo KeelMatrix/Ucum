@@ -1,0 +1,39 @@
+name: Validate package
+on:
+  workflow_dispatch:
+    inputs:
+      pre_brand:
+        description: Check the engineering package before the repository icon exists
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  KEELMATRIX_NO_TELEMETRY: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+jobs:
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-15]
+    timeout-minutes: 25
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: |
+            10.0.404
+            11.0.100
+      - name: Verify runner and package
+        shell: pwsh
+        env:
+          PRE_BRAND: ${{ inputs.pre_brand }}
+        run: |
+          $arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+          if ($IsMacOS -and $arch -ne 'Arm64') { throw "Expected macOS arm64, got $arch" }
+          if (!$IsMacOS -and $arch -ne 'X64') { throw "Expected x64, got $arch" }
+          ./build/validate.ps1 -PreBrand:($env:PRE_BRAND -eq 'true')

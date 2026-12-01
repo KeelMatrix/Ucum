@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;netstandard2.0</TargetFrameworks>
+    <IsPackable>true</IsPackable>
+    <PackageId>KeelMatrix.Ucum</PackageId>
+    <Version>0.1.0</Version>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <Authors>KeelMatrix</Authors>
+    <Description>Validate supported UCUM unit pairs and convert bounded numeric batches locally using reusable conversion plans.</Description>
+    <RepositoryUrl>https://github.com/KeelMatrix/Ucum</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/KeelMatrix/Ucum</PackageProjectUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>keelmatrix-public-product;keelmatrix-primary;dotnet;ucum;units;unit-conversion;offline</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Jint" />
+    <PackageReference Include="Acornima" />
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+    <EmbeddedResource Include="Runtime/ucum-lhc.min.js;Runtime/adapter.js" />
+    <None Include="../../icon.png" Pack="true" PackagePath="/" Condition="'$(PackageIcon)' != ''" />
+    <None Remove="README.md" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE.txt;../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+    <None Include="../../licenses/*.txt" Pack="true" PackagePath="licenses/" />
+    <InternalsVisibleTo Include="KeelMatrix.Ucum.Tests" />
+  </ItemGroup>
+  <Target Name="VerifyCatalog" BeforeTargets="CoreCompile">
+    <VerifyFileHash File="$(MSBuildProjectDirectory)/Runtime/ucum-lhc.min.js" Algorithm="SHA256" Hash="1481F1892B4BBD403923D0C7E620ECA9D6E54AE9340EDDB7431BD0A2CAA702FC" />
+  </Target>
+</Project>

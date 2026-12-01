@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/KeelMatrix.Ucum/KeelMatrix.Ucum.csproj" />
+  <Project Path="tests/KeelMatrix.Ucum.Tests/KeelMatrix.Ucum.Tests.csproj" />
+</Solution>

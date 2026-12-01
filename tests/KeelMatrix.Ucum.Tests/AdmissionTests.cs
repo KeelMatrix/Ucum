@@ -1,0 +1,119 @@
+using Xunit;
+
+namespace KeelMatrix.Ucum.Tests;
+
+public sealed class AdmissionTests
+{
+    [Theory]
+    [InlineData("", UcumErrorCode.InvalidCode)]
+    [InlineData(" m", UcumErrorCode.InvalidCode)]
+    [InlineData("m ", UcumErrorCode.InvalidCode)]
+    [InlineData("m\u001f", UcumErrorCode.InvalidCode)]
+    [InlineData("m\u007f", UcumErrorCode.InvalidCode)]
+    [InlineData("µm", UcumErrorCode.InvalidCode)]
+    [InlineData("m{a", UcumErrorCode.UnsupportedAnnotations)]
+    [InlineData("m}", UcumErrorCode.UnsupportedAnnotations)]
+    [InlineData("m31", UcumErrorCode.CodeLimitExceeded)]
+    [InlineData("m-31", UcumErrorCode.CodeLimitExceeded)]
+    [InlineData("(m/s)+31", UcumErrorCode.CodeLimitExceeded)]
+    [InlineData("10*-31", UcumErrorCode.CodeLimitExceeded)]
+    [InlineData("m(", UcumErrorCode.InvalidCode)]
+    [InlineData("m)", UcumErrorCode.InvalidCode)]
+    [InlineData("[m", UcumErrorCode.InvalidCode)]
+    [InlineData("m]", UcumErrorCode.InvalidCode)]
+    public void HostRejectsBeforeLookup(string code, UcumErrorCode error) => Assert.Equal(error, CodeLimits.Check(code));
+
+    [Theory]
+    [InlineData("m30")]
+    [InlineData("m-30")]
+    [InlineData("(m/s)30")]
+    [InlineData("999999.m")]
+    [InlineData("m/(9999.s)")]
+    [InlineData("10*3")]
+    [InlineData("[x(999.)]")]
+    [InlineData("!~")]
+    public void HostLeavesGrammarAndBracketInteriorsToCatalog(string code) => Assert.Null(CodeLimits.Check(code));
+
+    [Fact]
+    public void InclusiveTextAndDepthLimits()
+    {
+        Assert.Null(CodeLimits.Check(new string('m', 256)));
+        Assert.Equal(UcumErrorCode.CodeLimitExceeded, CodeLimits.Check(new string('m', 257)));
+        Assert.Null(CodeLimits.Check(new string('(', 10) + "m" + new string(')', 10)));
+        Assert.Equal(UcumErrorCode.CodeLimitExceeded, CodeLimits.Check(new string('(', 11) + "m" + new string(')', 11)));
+    }
+
+    [Fact]
+    public void AdmissionRolesOrderAndUnsupportedFamilies()
+    {
+        using var session = UcumSession.Create();
+        void Reject(string source, string target, UcumErrorCode code, UcumInputRole? role)
+        {
+            var result = session.Compile(source, target);
+            Assert.Equal(code, result.Error!.Code);
+            Assert.Equal(role, result.Error.InputRole);
+            Assert.Throws<InvalidOperationException>(() => result.Value);
+        }
+        foreach (string code in new[] { "dB", "B", "Np", "mCel", "[IU]", "(Cel)", "dB[10.nV]" })
+        {
+            Reject(code, "1", UcumErrorCode.UnsupportedUnit, UcumInputRole.Source);
+            Reject("1", code, UcumErrorCode.UnsupportedUnit, UcumInputRole.Target);
+        }
+        Reject("mg{creat}/dL", "g{creat}/L", UcumErrorCode.UnsupportedAnnotations, UcumInputRole.Source);
+        Reject("mg{a}/g", "mg/g{a}", UcumErrorCode.UnsupportedAnnotations, UcumInputRole.Source);
+        Reject("meter", "m", UcumErrorCode.InvalidCode, UcumInputRole.Source);
+        Reject("degF", "Cel", UcumErrorCode.InvalidCode, UcumInputRole.Source);
+        Reject(" mg", "g", UcumErrorCode.InvalidCode, UcumInputRole.Source);
+        Reject("mg", "m", UcumErrorCode.Incommensurable, null);
+        Reject("mmol", "mg", UcumErrorCode.ContextRequired, null);
+        Reject("B", "notAUnit", UcumErrorCode.InvalidCode, UcumInputRole.Target);
+        Reject("notAUnit", " ", UcumErrorCode.InvalidCode, UcumInputRole.Target);
+    }
+
+    [Fact]
+    public void AttemptsIncludeFailedRetriesAndExcludeHostRejectionsAndCacheHits()
+    {
+        using var session = UcumSession.Create();
+        var plan = session.Compile("m", "cm").Value;
+        for (int i = 1; i < 64; i++)
+        {
+            Assert.Same(plan, session.Compile("m", "cm").Value);
+            Assert.Equal(UcumErrorCode.UnsupportedAnnotations, session.Compile("m{", "m").Error!.Code);
+            Assert.Equal(UcumErrorCode.Incommensurable, session.Compile("m", "s").Error!.Code);
+        }
+        Assert.Equal(UcumErrorCode.PlanLimitExceeded, session.Compile("cm", "m").Error!.Code);
+        Assert.Equal(UcumErrorCode.CodeLimitExceeded, session.Compile("m31", "cm").Error!.Code);
+        Assert.Same(plan, session.Compile("m", "cm").Value);
+    }
+
+    [Fact]
+    public void BatchIsBoundedOrderedAndAtomic()
+    {
+        using var session = UcumSession.Create();
+        var plan = session.Compile("m", "cm").Value;
+        Assert.Throws<ArgumentNullException>(() => session.Compile(null!, "m"));
+        Assert.Throws<ArgumentNullException>(() => plan.ConvertBatch(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => plan.ConvertBatch([], 0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => plan.ConvertBatch([1], 1, int.MaxValue));
+        Assert.Empty(plan.ConvertBatch([1], 1, 0).Value);
+        Assert.Equal(1000, plan.ConvertBatch(new double[1000]).Value.Count);
+        Assert.Equal(UcumErrorCode.BatchLimitExceeded, plan.ConvertBatch(new double[1001]).Error!.Code);
+        double[] input = [double.NaN, -1, -0d, 1];
+        var output = plan.ConvertBatch(input, 1, 3).Value;
+        input[1] = 7;
+        Assert.Equal(new[] { -100d, 0d, 100d }, output);
+        Assert.Equal(0, BitConverter.DoubleToInt64Bits(output[1]));
+        Assert.Throws<NotSupportedException>(() => ((IList<double>)output)[0] = 1);
+        foreach (double invalid in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            var preflight = plan.ConvertBatch([0, double.MaxValue, invalid], 1, 2);
+            Assert.Equal(UcumErrorCode.InvalidNumber, preflight.Error!.Code);
+            Assert.Equal(1, preflight.Error.ValueIndex);
+            Assert.Throws<InvalidOperationException>(() => preflight.Value);
+        }
+        var overflow = plan.ConvertBatch([0, 1, double.MaxValue, double.MaxValue], 1, 3);
+        Assert.Equal(UcumErrorCode.NonFiniteResult, overflow.Error!.Code);
+        Assert.Equal(1, overflow.Error.ValueIndex);
+        Assert.Equal(0d, session.Compile("cm", "m").Value.Convert(double.Epsilon).Value);
+    }
+}
