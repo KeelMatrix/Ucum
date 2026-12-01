@@ -1,6 +1,5 @@
 """Check the evaluated shipping projects and both NuGet archives."""
 import argparse
-import datetime
 from decimal import Decimal
 import json
 from pathlib import Path
@@ -9,6 +8,7 @@ import struct
 import subprocess
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
+from release_docs import render_documents, validate_tag
 
 PACKAGE = "KeelMatrix.Ucum"
 URL = "https://github.com/KeelMatrix/Ucum"
@@ -69,43 +69,6 @@ def validate_ignores():
                  "sample.suo", "sample.userprefs", "tests/TestResults/run.trx", "src/obj/project.assets.json"]:
         result = subprocess.run(["git", "check-ignore", "--quiet", "--no-index", path])
         require(result.returncode == 0, "Generated file is not ignored: " + path)
-
-
-def validate_tag(project, tag, changelog, root_readme, package_readme):
-    version = project["PackageVersion"]
-    require(tag == "v" + version and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), "Tag and version disagree")
-    visible = re.sub(r"<!--.*?(?:-->|\Z)", "", changelog, flags=re.S)
-    # Headings and bullets inside fenced examples do not describe a release.
-    visible = re.sub(r"^(?P<fence>`{3,}|~{3,})[^\n]*\n.*?^(?P=fence)[ \t]*(?:\n|$)", "", visible,
-                     flags=re.M | re.S)
-    parts = re.split(r"^##[ \t]+(.+?)[ \t]*$", visible, flags=re.M)
-    sections = list(zip(parts[1::2], parts[2::2]))
-    dated = [(heading, body) for heading, body in sections if heading != "[Unreleased]"]
-    target = f"[{version}]"
-    require(dated and sum(heading.startswith(target) for heading, _ in dated) == 1,
-            "Expected exactly one target release heading")
-    heading, body = dated[0]
-    header = re.fullmatch(re.escape(target) + r" - ([0-9]{4}-[0-9]{2}-[0-9]{2})", heading)
-    require(header, "First release entry must be finalized and dated")
-    require(datetime.date.fromisoformat(header[1]) <= datetime.date.today(), "Future release date")
-    for title, draft in sections:
-        if title == "[Unreleased]":
-            require(not re.search(r"(?<![\w.])" + re.escape(version) + r"(?![\w.])", draft),
-                    "Target version is still listed as unreleased")
-    require(not re.search(r"\b(planned|pending|unreleased|not yet (published|released)|TBD|TODO)\b", body, re.I),
-            "Release contains a draft marker")
-    if version == "0.1.0":
-        require(re.findall(r"^#{3,}[ \t]+(.+)$", body, re.M) == ["Added"] and
-                body.lstrip().startswith("### Added\n"), "First release requires only an Added section")
-        markers = (r"\b(now|no longer|previously|formerly|used to|fixed|fixes|corrected|resolved|addressed|"
-                   r"this removes|this fixes|changed from)\b")
-        require(not re.search(markers, body, re.I), "First release describes an unpublished transition")
-    require(re.search(r"^[ \t]*[-*][ \t]+[^\n]*[^\W\d_]", body, re.M), "Release needs a descriptive bullet")
-    for readme in (root_readme, package_readme):
-        command = r"^[ \t]*dotnet[ \t]+add[ \t]+package[ \t]+" + re.escape(PACKAGE) + r"(?=[ \t]|$)(.*)$"
-        examples = re.findall(command, readme, re.M | re.I)
-        require(examples and all(args.split() == ["--version", version] for args in examples),
-                "Install example version mismatch")
 
 
 def inspect_notices(archive, source):
@@ -183,8 +146,9 @@ if __name__ == "__main__":
     validate_source(json.loads(Path("keelmatrix.website.json").read_text(), object_pairs_hook=unique_keys, parse_float=Decimal), projects)
     validate_ignores()
     if args.tag:
-        validate_tag(projects[PACKAGE], args.tag, Path("CHANGELOG.md").read_text(encoding="utf-8"), Path("README.md").read_text(encoding="utf-8"),
-                     Path("src", PACKAGE, "README.md").read_text(encoding="utf-8"))
+        docs = [Path("CHANGELOG.md"), Path("README.md"), Path("src", PACKAGE, "README.md")]
+        rendered = render_documents([path.read_text(encoding="utf-8") for path in docs])
+        validate_tag(PACKAGE, projects[PACKAGE]["PackageVersion"], args.tag, *rendered)
     if args.packages:
         inspect_archives(args.packages, projects[PACKAGE], args.pre_brand)
     print("Package contract passed.")

@@ -1,12 +1,15 @@
 // Only this adapter and the pinned NIH distribution execute inside the session.
 (() => {
     const utils = ucumPkg.UcumLhcUtils.getInstance();
+    // Catalog entries and computed units share the prototype of the pinned metre entry.
+    const unitPrototype = Object.getPrototypeOf(utils.getSpecifiedUnit("m", "validate", false).unit);
     const pairs = [];
 
     function resolve(code) {
         const result = utils.getSpecifiedUnit(code, "validate", false);
-        return result.unit && result.status === "valid" && result.origString === code
-            ? result.unit : null;
+        const unit = result.unit;
+        return result.status === "valid" && result.origString === code && unit !== null &&
+            typeof unit === "object" && Object.getPrototypeOf(unit) === unitPrototype ? unit : null;
     }
 
     function supported(code, unit) {

@@ -33,6 +33,10 @@ var compiled = session.Compile("Cel", "K");
 if (!compiled.IsSuccess) throw new InvalidOperationException(compiled.Error!.Code.ToString());
 var converted = compiled.Value.ConvertBatch(new[] { 37d, 0d });
 if (!converted.Value.SequenceEqual(new[] { 310.15, 273.15 })) return 1;
+if (session.Compile("notAUnit", "K").Error is not { Code: UcumErrorCode.InvalidCode, InputRole: UcumInputRole.Source } ||
+    session.Compile("Cel", "notAUnit").Error is not { Code: UcumErrorCode.InvalidCode, InputRole: UcumInputRole.Target } ||
+    !ReferenceEquals(compiled.Value, session.Compile("Cel", "K").Value) ||
+    compiled.Value.Convert(0).Value != 273.15 || session.Compile("m/s2", "cm/s2").Value.Convert(1).Value != 100) return 4;
 var assembly = typeof(UcumSession).Assembly;
 if (assembly.GetName().Version!.ToString() != "0.1.0.0" ||
     assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion != "0.1.0+" + args[0]) return 2;

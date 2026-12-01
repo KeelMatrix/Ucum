@@ -122,6 +122,60 @@ public sealed class AdmissionTests
     }
 
     [Fact]
+    public void OnlyUnitsEnterPlansAndLookupFailuresConsumeOneAttempt()
+    {
+        // Supply non-units under ordinary test names, independently of the catalog's indexing strategy.
+        var observed = new HashSet<string>();
+        using var session = UcumSession.Initialize(default, (engine, phase) =>
+        {
+            if (phase != "initialized") return;
+            engine.SetValue("observeSample", (Action<string>)(code => observed.Add(code)));
+            engine.Execute("""
+                const utils = ucumPkg.UcumLhcUtils.prototype;
+                const lookup = utils.getSpecifiedUnit;
+                const samples = new Map([
+                    ["sampleObject", {}], ["sampleArray", []], ["sampleFunction", () => 1],
+                    ["sampleString", "unit"], ["sampleNull", null], ["sampleDuck", {convertFrom() { return 1; }}]
+                ]);
+                utils.getSpecifiedUnit = function(code, ...args) {
+                    if (!samples.has(code)) return lookup.call(this, code, ...args);
+                    observeSample(code);
+                    return {unit: samples.get(code), status: "valid", origString: code};
+                };
+                """);
+        });
+        var metre = session.Compile("m", "m").Value;
+        int attempts = 1;
+        void Invalid(string source, string target, UcumInputRole role)
+        {
+            var error = session.Compile(source, target).Error;
+            Assert.Equal(UcumErrorCode.InvalidCode, error?.Code);
+            Assert.Equal(role, error!.InputRole);
+            attempts++;
+        }
+        foreach (string code in new[] { "sampleObject", "sampleArray", "sampleFunction", "sampleString", "sampleNull", "sampleDuck", "notAUnit" })
+        {
+            Invalid(code, "m", UcumInputRole.Source);
+            Invalid("m", code, UcumInputRole.Target);
+            Invalid(code, code, UcumInputRole.Source);
+        }
+        Invalid("dB", "sampleObject", UcumInputRole.Target);
+        Invalid("sampleArray", "notAUnit", UcumInputRole.Source);
+        var hostError = session.Compile("sampleFunction", "m{").Error;
+        Assert.Equal(UcumErrorCode.UnsupportedAnnotations, hostError?.Code);
+        Assert.Equal(UcumInputRole.Target, hostError!.InputRole);
+        var acceleration = session.Compile("m/s2", "cm/s2").Value;
+        attempts++;
+        while (attempts < 64) Invalid("sampleObject", "m", UcumInputRole.Source);
+        Assert.Equal(UcumErrorCode.PlanLimitExceeded, session.Compile("s", "s").Error!.Code);
+        Assert.Same(metre, session.Compile("m", "m").Value);
+        Assert.Same(acceleration, session.Compile("m/s2", "cm/s2").Value);
+        Assert.Equal(1d, metre.Convert(1).Value);
+        Assert.Equal(100d, acceleration.Convert(1).Value);
+        Assert.Equal(6, observed.Count);
+    }
+
+    [Fact]
     public void AttemptsIncludeFailedRetriesAndExcludeHostRejectionsAndCacheHits()
     {
         using var session = UcumSession.Create();

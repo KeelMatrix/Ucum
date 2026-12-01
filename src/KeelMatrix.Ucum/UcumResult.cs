@@ -54,7 +54,7 @@ public enum UcumInputRole
 /// <summary>The failure categories for a session or conversion.</summary>
 public enum UcumErrorCode
 {
-    /// <summary>The unit code is invalid. Integer factors must be positive.</summary>
+    /// <summary>The code is invalid or does not resolve to a catalog or computed unit. Integer factors must be positive.</summary>
     InvalidCode,
     /// <summary>The code exceeds a size, nesting, or exponent limit.</summary>
     CodeLimitExceeded,

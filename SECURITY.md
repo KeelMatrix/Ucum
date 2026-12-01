@@ -10,7 +10,7 @@ Security reports are assessed against the current 0.1.x code. Ordinary feature r
 
 ## Interpreter boundary
 
-The public API accepts unit text and finite numeric arrays. Only fixed embedded scripts execute. The adapter passes strings and numeric values as data. It exposes no script, CLR interop, file, network, module-loading or callback API. NIH console messages are discarded. Errors contain a category and optional input role or position.
+The public API accepts unit text and finite numeric arrays. Only fixed embedded scripts execute. The adapter passes strings and numeric values as data. It exposes no script, CLR interop, file, network, module-loading or callback API. The adapter verifies the unit type returned by lookup before it classifies a pair or retains it for conversion. NIH console messages are discarded. Errors contain a category and optional input role or position.
 
 The host checks for annotation delimiters across the supplied string. Only codes of at most 256 characters can proceed to the grammar checks and interpreter. The 100 ms per-match regex limit and cooperative operation deadline serve different purposes. A native match can continue until its own timeout. Allocation accounting excludes host resources. Hosts that accept untrusted workloads should limit aggregate sessions and apply their own process isolation where required.
 

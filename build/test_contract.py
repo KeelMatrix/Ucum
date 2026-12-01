@@ -2,12 +2,14 @@ from copy import deepcopy
 import io
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from zipfile import ZipFile
-from package_contract import PACKAGE, URL, NOTICE_PATHS, inspect_notices, validate_source, validate_tag, validate_ignores
+from package_contract import PACKAGE, URL, NOTICE_PATHS, inspect_notices, validate_source, validate_ignores
+from release_docs import render_documents, validate_tag
 from pack_dependencies import DEPENDENCIES, consumer_graph
 
 
@@ -51,12 +53,16 @@ class ContractTests(unittest.TestCase):
                 self.verify(self.entries, projects)
 
     def test_release_requires_finalized_version_date_and_install(self):
-        p = {"PackageVersion": "0.1.0"}
         command = "dotnet add package KeelMatrix.Ucum --version 0.1.0"
         header = "## [0.1.0] - 2026-01-01"
         body = "\n\n### Added\n\n- Convert finite values in batches.\n"
         valid = "## [Unreleased]\n\n" + header + body
-        validate_tag(p, "v0.1.0", valid, command, command)
+
+        def readme(example):
+            return "## Install\n\n```shell\n" + example + "\n```\n"
+
+        good = readme(command)
+        cases = [(True, "v0.1.0", valid, good, good)]
         changes = [("v0.1.1", valid), ("v0.1.0", header), ("v0.1.0", header + "\n### Added\n- "),
                    ("v0.1.0", header + "\n### Added\n<!-- - Not visible -->"),
                    ("v0.1.0", header + "\n### Added\n```text\n- A sample bullet\n```\n"),
@@ -72,14 +78,85 @@ class ContractTests(unittest.TestCase):
                        "previously", "formerly", "used to", "fixed", "fixes", "corrected", "resolved",
                        "addressed", "this removes", "this fixes", "changed from"):
             changes.append(("v0.1.0", valid + "- " + marker.upper() + " behavior."))
-        for tag, changelog in changes:
-            with self.subTest(changelog=changelog, tag=tag), self.assertRaises(ValueError):
-                validate_tag(p, tag, changelog, command, command)
-        for bad in ("", command.split(" --")[0], command + "1", command + "-rc.1",
-                    command.replace("0.1.0", "0.2.0"), command + "\n" + command + "1"):
-            for root, packed in ((command, bad), (bad, command)):
-                with self.subTest(root=root, packed=packed), self.assertRaises(ValueError):
-                    validate_tag(p, "v0.1.0", valid, root, packed)
+        changes += [("v0.1.0", valid.replace("- Convert", prefix + "- Convert"))
+                    for prefix in ("    ", "\t", "> ")]
+        changes += [("v0.1.0", valid + indent + "### Changed\n- Different behavior.")
+                    for indent in ("", " ", "  ", "   ")]
+        changes += [("v0.1.0", valid.replace("- Convert finite values in batches.", replacement))
+                    for replacement in ("- <!-- hidden -->", "-\n\n      code sample", "- ![diagram](units.png)")]
+        cases += [(False, tag, notes, good, good) for tag, notes in changes]
+        for indent in ("", " ", "  ", "   "):
+            cases.append((True, "v0.1.0", valid.replace("### Added", indent + "### Added")
+                          .replace("- Convert", indent + "- Convert"), good, good))
+
+        def both(ok, doc):
+            cases.extend([(ok, "v0.1.0", valid, doc, good), (ok, "v0.1.0", valid, good, doc)])
+
+        for example in ("", command.split(" --")[0], command + "1", command + "-rc.1",
+                        command.replace("0.1.0", "0.2.0"), command + "\n" + command + "1",
+                        command + " --version 0.1.0", command + " --project"):
+            both(False, readme(example))
+        for example in (command, "dotnet add src/App.csproj package KeelMatrix.Ucum -v 0.1.0",
+                        "dotnet package add KeelMatrix.Ucum --version 0.1.0",
+                        "dotnet package add KeelMatrix.Ucum --project App.csproj -v 0.1.0",
+                        "dotnet package add KeelMatrix.Ucum@0.1.0 --project App.csproj"):
+            both(True, readme(example))
+            both(True, good + "\n## Another project\n\n```sh\n" + example + "\n```\n")
+            both(False, good + "\n## Another project\n\n```sh\n" + example.replace("0.1.0", "0.2.0") + "\n```\n")
+        comment = "<!--\n" + good + "\n-->"
+        both(False, comment)
+        both(False, good.replace("```shell", "<!--\n```shell") + "-->")
+        both(True, comment.replace("0.1.0", "0.2.0") + "\n\n" + good)
+        both(False, good.replace("## Install", "## Examples"))
+        both(False, good + "\n## Example\n\n`dotnet package add KeelMatrix.Ucum@0.2.0`")
+        both(False, good + '\n## Example\n\n```sh\ndotnet "package" add KeelMatrix.Ucum@0.2.0\n```')
+        both(False, readme(command.replace(" ", "\u00a0")))
+        both(False, "<details>\n\n" + good + "\n</details>")
+        both(False, "---\n" + good + "\n---")
+        both(True, good.replace("```", "~~~~"))
+        texts = list(dict.fromkeys(text for _, _, *docs in cases for text in docs))
+        documents = render_documents(texts)
+        self.assertEqual(len(texts), len(documents))
+        rendered = dict(zip(texts, documents))
+        for ok, tag, notes, root, packed in cases:
+            with self.subTest(ok=ok, tag=tag, notes=notes, root=root, packed=packed):
+                args = (PACKAGE, "0.1.0", tag, rendered[notes], rendered[root], rendered[packed])
+                if ok:
+                    validate_tag(*args)
+                else:
+                    with self.assertRaises(ValueError):
+                        validate_tag(*args)
+
+    def test_tag_entry_stops_on_invalid_documents_before_restore(self):
+        notes = "## [0.1.0] - 2026-01-01\n\n### Added\n\n- Convert units.\n"
+        readme = "## Install\n\n```shell\ndotnet add package KeelMatrix.Ucum --version 0.1.0\n```\n"
+        conflict = "\n## Example\n\n```shell\ndotnet package add KeelMatrix.Ucum@0.2.0\n```\n"
+        packed = Path("src", PACKAGE, "README.md")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "--quiet", tmp], check=True)
+            for path in map(Path, (".gitignore", "global.json", "Directory.Build.props", "Directory.Packages.props",
+                                   "keelmatrix.website.json", f"src/{PACKAGE}/{PACKAGE}.csproj", "build/validate.ps1",
+                                   "build/package_contract.py", "build/release_docs.py", "build/render_markdown.ps1")):
+                (root / path.parent).mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, root / path)
+            # The very next step records entry and stops. No fixture can restore or pack.
+            (root / "build/test_contract.py").write_text(
+                "from pathlib import Path\nPath('after-contract').touch()\nraise SystemExit(37)\n")
+            for name, changelog, repo_doc, package_doc in (
+                    ("CHANGELOG.md", notes.replace("- Convert", "    - Convert"), readme, readme),
+                    ("CHANGELOG.md", notes + "  ### Changed\n", readme, readme),
+                    ("README.md", notes, "<!--\n" + readme + "-->", readme),
+                    ("packed README.md", notes, readme, readme + conflict),
+                    (None, notes, readme, readme)):
+                with self.subTest(expected=name, notes=changelog):
+                    for path, text in (("CHANGELOG.md", changelog), ("README.md", repo_doc), (packed, package_doc)):
+                        (root / path).write_text(text, encoding="utf-8")
+                    result = subprocess.run(["pwsh", "-NoProfile", "-File", "build/validate.ps1", "-ReleaseTag", "v0.1.0"],
+                                            cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                    self.assertNotEqual(0, result.returncode, result.stdout)
+                    self.assertEqual(name is None, (root / "after-contract").exists(), result.stdout)
+                    self.assertIn("Package contract passed." if name is None else f"ValueError: {name}:", result.stdout)
 
     def test_required_notices_are_independent_of_available_inputs(self):
         source = Path.cwd()
