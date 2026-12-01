@@ -5,8 +5,8 @@
     <AcornimaBaseline>1.9.2</AcornimaBaseline>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Jint" Version="[$(JintBaseline),5.0.0)" />
-    <PackageVersion Include="Acornima" Version="[$(AcornimaBaseline),2.0.0)" />
+    <PackageVersion Include="Jint" Version="[$(JintBaseline)]" />
+    <PackageVersion Include="Acornima" Version="[$(AcornimaBaseline)]" />
     <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />

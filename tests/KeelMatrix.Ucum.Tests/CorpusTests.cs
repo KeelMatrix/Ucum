@@ -57,7 +57,24 @@ public sealed class CorpusTests(ITestOutputHelper output)
         var cases = Corpus().Element("conversion")!.Elements("case").ToArray();
         Assert.Equal(30, cases.Length);
         foreach (var row in cases)
-            Compare((string)row.Attribute("srcUnit")!, (string)row.Attribute("dstUnit")!, [(double)row.Attribute("value")!]);
+        {
+            string source = (string)row.Attribute("srcUnit")!, target = (string)row.Attribute("dstUnit")!;
+            double input = (double)row.Attribute("value")!;
+            Compare(source, target, [input]);
+            // NIH publishes some rounded decimal outcomes. Use the precision of each XML literal.
+            string literal = (string)row.Attribute("outcome")!;
+            double expected = (double)row.Attribute("outcome")!;
+            int dot = literal.IndexOf('.');
+            int decimals = literal.Length - dot - 1;
+            double tolerance = Math.Abs(expected) * 1e-12;
+            if (!literal.Contains('e', StringComparison.OrdinalIgnoreCase))
+            {
+                if (dot < 0 && Math.Abs(expected) <= 1e9) tolerance = 0.5;
+                if (dot >= 0 && decimals is >= 1 and <= 6) tolerance = 0.5 * Math.Pow(10, -decimals);
+            }
+            double actual = session.Compile(source, target).Value.Convert(input).Value;
+            Assert.InRange(Math.Abs(actual - expected), 0, tolerance);
+        }
         // Independent physical checks use decimal tolerances. The XML contains rounded display outcomes.
         Assert.InRange(session.Compile("[degF]", "Cel").Value.Convert(32).Value, -1e-12, 1e-12);
         Assert.InRange(session.Compile("[in_i]", "cm").Value.Convert(1).Value, 2.54 - 1e-14, 2.54 + 1e-14);

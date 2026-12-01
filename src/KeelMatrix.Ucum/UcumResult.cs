@@ -54,15 +54,15 @@ public enum UcumInputRole
 /// <summary>The failure categories for a session or conversion.</summary>
 public enum UcumErrorCode
 {
-    /// <summary>The input is not an exact supported UCUM code.</summary>
+    /// <summary>The unit code is invalid. Integer factors must be positive.</summary>
     InvalidCode,
     /// <summary>The code exceeds a size, nesting, or exponent limit.</summary>
     CodeLimitExceeded,
-    /// <summary>The code contains an annotation delimiter.</summary>
+    /// <summary>The code contains a brace, including in an overlength input.</summary>
     UnsupportedAnnotations,
     /// <summary>The unit uses an unsupported conversion function or arbitrary scale.</summary>
     UnsupportedUnit,
-    /// <summary>The conversion requires additional chemical context.</summary>
+    /// <summary>The dimensions can be reconciled with molecular weight, charge or both.</summary>
     ContextRequired,
     /// <summary>The units have incompatible dimensions.</summary>
     Incommensurable,

@@ -1,1 +1,41 @@
 #nullable enable
+KeelMatrix.Ucum.UcumError
+KeelMatrix.Ucum.UcumError.Code.get -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumError.InputRole.get -> KeelMatrix.Ucum.UcumInputRole?
+KeelMatrix.Ucum.UcumError.ValueIndex.get -> int?
+KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.BatchLimitExceeded = 7 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.CodeLimitExceeded = 1 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.ContextRequired = 4 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.EngineFailure = 14 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.Incommensurable = 5 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.InvalidCode = 0 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.InvalidNumber = 8 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.NonFiniteResult = 9 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.PlanLimitExceeded = 6 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.ResourceLimit = 13 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.SessionBusy = 10 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.SessionFaulted = 11 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.Timeout = 12 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.UnsupportedAnnotations = 2 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumErrorCode.UnsupportedUnit = 3 -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumInitializationException
+KeelMatrix.Ucum.UcumInitializationException.Code.get -> KeelMatrix.Ucum.UcumErrorCode
+KeelMatrix.Ucum.UcumInputRole
+KeelMatrix.Ucum.UcumInputRole.Source = 0 -> KeelMatrix.Ucum.UcumInputRole
+KeelMatrix.Ucum.UcumInputRole.Target = 1 -> KeelMatrix.Ucum.UcumInputRole
+KeelMatrix.Ucum.UcumInputRole.Values = 2 -> KeelMatrix.Ucum.UcumInputRole
+KeelMatrix.Ucum.UcumPlan
+KeelMatrix.Ucum.UcumPlan.Convert(double value, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> KeelMatrix.Ucum.UcumResult<double>!
+KeelMatrix.Ucum.UcumPlan.ConvertBatch(double[]! values, int offset, int count, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> KeelMatrix.Ucum.UcumResult<System.Collections.Generic.IReadOnlyList<double>!>!
+KeelMatrix.Ucum.UcumPlan.ConvertBatch(double[]! values, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> KeelMatrix.Ucum.UcumResult<System.Collections.Generic.IReadOnlyList<double>!>!
+KeelMatrix.Ucum.UcumPlan.SourceCode.get -> string!
+KeelMatrix.Ucum.UcumPlan.TargetCode.get -> string!
+KeelMatrix.Ucum.UcumResult<T>
+KeelMatrix.Ucum.UcumResult<T>.Error.get -> KeelMatrix.Ucum.UcumError?
+KeelMatrix.Ucum.UcumResult<T>.IsSuccess.get -> bool
+KeelMatrix.Ucum.UcumResult<T>.Value.get -> T
+KeelMatrix.Ucum.UcumSession
+KeelMatrix.Ucum.UcumSession.Compile(string! sourceCode, string! targetCode, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> KeelMatrix.Ucum.UcumResult<KeelMatrix.Ucum.UcumPlan!>!
+KeelMatrix.Ucum.UcumSession.Dispose() -> void
+static KeelMatrix.Ucum.UcumSession.Create(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> KeelMatrix.Ucum.UcumSession!

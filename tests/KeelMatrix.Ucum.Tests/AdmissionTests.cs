@@ -44,6 +44,57 @@ public sealed class AdmissionTests
     }
 
     [Fact]
+    public void ZeroFactorsAndAnnotationsFailBeforeEitherInputEntersTheCatalog()
+    {
+        using var session = UcumSession.Create();
+        void RejectBoth(string code, UcumErrorCode expected)
+        {
+            var source = session.Compile(code, "m").Error;
+            var target = session.Compile("m", code).Error;
+            Assert.Equal(expected, source?.Code);
+            Assert.Equal(expected, target?.Code);
+            Assert.Equal(UcumInputRole.Source, source!.InputRole);
+            Assert.Equal(UcumInputRole.Target, target!.InputRole);
+        }
+        foreach (var code in new[] { "0", "000", "0.m", "m.00", "m/0", "(0)", "m/(000.s)", "0.5.m" })
+            RejectBoth(code, UcumErrorCode.InvalidCode);
+        foreach (int length in new[] { 255, 256, 257, 258 })
+        {
+            string padding = new('m', length - 1);
+            foreach (char brace in "{}")
+            {
+                RejectBoth(brace + padding, UcumErrorCode.UnsupportedAnnotations);
+                RejectBoth(padding + brace, UcumErrorCode.UnsupportedAnnotations);
+            }
+        }
+        RejectBoth(new string('m', 257), UcumErrorCode.CodeLimitExceeded);
+        foreach (var code in new[] { "0002.m", "m/01", "m0", "10*0", "[mu_0]" })
+            Assert.True(session.Compile(code, code).IsSuccess, code);
+        for (int i = 5; i < 64; i++)
+            Assert.Equal(UcumErrorCode.Incommensurable, session.Compile("m", "s").Error!.Code);
+        Assert.Equal(UcumErrorCode.PlanLimitExceeded, session.Compile("m", "m").Error!.Code);
+    }
+
+    [Fact]
+    public void ChemicalContextRequiresCompatibleDimensionsInBothDirections()
+    {
+        using var session = UcumSession.Create();
+        foreach (var (left, right, compatible) in new[] {
+            ("mmol/L", "mg/L", true), ("mmol/s", "mg/L", false), ("m", "mol", false),
+            ("eq", "g", true), ("eq", "m", false), ("eq", "mol", true), ("eq/L", "mol", false),
+            ("mol.g", "eq2", true), ("mol.g/s", "eq2", false),
+            ("1/eq", "1/mol", true), ("1/eq", "s/mol", false)
+        })
+        {
+            var expected = compatible ? UcumErrorCode.ContextRequired : UcumErrorCode.Incommensurable;
+            Assert.Equal(expected, session.Compile(left, right).Error!.Code);
+            Assert.Equal(expected, session.Compile(right, left).Error!.Code);
+        }
+        Assert.Equal(UcumErrorCode.UnsupportedUnit, session.Compile("dB", "mol").Error!.Code);
+        Assert.Equal(UcumErrorCode.InvalidCode, session.Compile("eq", "notAUnit").Error!.Code);
+    }
+
+    [Fact]
     public void AdmissionRolesOrderAndUnsupportedFamilies()
     {
         using var session = UcumSession.Create();

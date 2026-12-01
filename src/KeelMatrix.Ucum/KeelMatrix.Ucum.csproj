@@ -30,9 +30,23 @@
     <None Remove="README.md" />
     <None Include="README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE.txt;../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
-    <None Include="../../licenses/*.txt" Pack="true" PackagePath="licenses/" />
+    <NoticeFile Include="Acornima.txt;DotNet-dependencies.txt;Jint.txt;KeelMatrix.txt;LOINC.txt;LOINC_short_license.txt;NIH.txt;UCUM.txt;is-finite.txt;is-integer.txt" />
+    <None Include="@(NoticeFile->'../../licenses/%(Identity)')" Pack="true" PackagePath="licenses/" />
     <InternalsVisibleTo Include="KeelMatrix.Ucum.Tests" />
   </ItemGroup>
+  <!-- NuGet derives nuspec dependency ranges from its restore assets. Give pack a private
+       metadata copy so compilation and locked restore always use the exact source pins. -->
+  <Target Name="PrepareConsumerRanges" BeforeTargets="GenerateNuspec">
+    <PropertyGroup>
+      <PackPython Condition="$([MSBuild]::IsOSPlatform('Windows'))">python</PackPython>
+      <PackPython Condition="'$(PackPython)' == ''">python3</PackPython>
+      <RestoreOutputAbsolutePath>$(NuspecOutputAbsolutePath)/pack-graph/</RestoreOutputAbsolutePath>
+    </PropertyGroup>
+    <ItemGroup>
+      <NuGetPackInput Include="$(MSBuildProjectDirectory)/../../build/pack_dependencies.py;$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Exec Command="&quot;$(PackPython)&quot; &quot;$(MSBuildProjectDirectory)/../../build/pack_dependencies.py&quot; &quot;$(ProjectAssetsFile)&quot; &quot;$(RestoreOutputAbsolutePath)project.assets.json&quot;" />
+  </Target>
   <Target Name="VerifyCatalog" BeforeTargets="CoreCompile">
     <VerifyFileHash File="$(MSBuildProjectDirectory)/Runtime/ucum-lhc.min.js" Algorithm="SHA256" Hash="1481F1892B4BBD403923D0C7E620ECA9D6E54AE9340EDDB7431BD0A2CAA702FC" />
   </Target>

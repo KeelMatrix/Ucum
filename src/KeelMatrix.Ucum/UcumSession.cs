@@ -23,6 +23,9 @@ public sealed class UcumSession : IDisposable
     private UcumSession() { }
 
     /// <summary>Loads the pinned NIH catalog under a ten-second cooperative deadline.</summary>
+    /// <exception cref="OperationCanceledException">Initialization was canceled. The exception carries the supplied token.</exception>
+    /// <exception cref="UcumInitializationException">The interpreter could not initialize. Inspect the typed
+    /// <see cref="UcumInitializationException.Code"/>. Partial initialization is cleaned up.</exception>
     public static UcumSession Create(CancellationToken cancellationToken = default)
         => Initialize(cancellationToken, null);
 
@@ -70,7 +73,12 @@ public sealed class UcumSession : IDisposable
         return reader.ReadToEnd();
     }
 
-    /// <summary>Validates an exact pair and retains it for reuse. Each new admission consumes one of 64 attempts.</summary>
+    /// <summary>Validates an exact pair and retains it for reuse. At most 64 new pairs can enter the catalog over the session lifetime. Host syntax rejections and cache hits consume no attempt.</summary>
+    /// <exception cref="OperationCanceledException">Carries the supplied token. Cancellation before entry leaves the
+    /// session usable. After entry, cancellation faults the session and invalidates all its plans. Create a new session
+    /// and compile a new plan before retrying.</exception>
+    /// <exception cref="ObjectDisposedException">The owning session was disposed.</exception>
+    /// <exception cref="ArgumentNullException">A unit code is null.</exception>
     public UcumResult<UcumPlan> Compile(string sourceCode, string targetCode, CancellationToken cancellationToken = default)
         => Run(cancellationToken, () =>
         {

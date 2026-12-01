@@ -22,7 +22,18 @@
         if (!to) return ["InvalidCode", "Target"];
         if (!supported(source, from)) return ["UnsupportedUnit", "Source"];
         if (!supported(target, to)) return ["UnsupportedUnit", "Target"];
-        if (utils.detectConversionType(from, to) !== "normal") return ["ContextRequired"];
+        const family = utils.detectConversionType(from, to);
+        if (family !== "normal") {
+            let compatible;
+            switch (family) {
+                case "mol|mass": compatible = from.isMolMassCommensurable(to); break;
+                case "eq|mass": compatible = from.isEqMassCommensurable(to); break;
+                case "eq|mol": compatible = from.isEqMolCommensurable(to); break;
+                case "eq|mol|mass": compatible = from.isEqMolMassCommensurable(to); break;
+                default: throw new Error("Unknown conversion family");
+            }
+            return [compatible ? "ContextRequired" : "Incommensurable"];
+        }
         if ((from.dim_ && to.dim_ && !from.dim_.equals(to.dim_)) ||
             (!!from.dim_ !== !!to.dim_) ||
             (from.dim_ && to.dim_ && (from.dim_.isNull() || to.dim_.isNull()))) {

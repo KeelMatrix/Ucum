@@ -141,7 +141,7 @@ public sealed class LifetimeTests(ITestOutputHelper output)
         {
             var expression = Assert.IsType<JsRegExp>(engine.Evaluate(trustedExpression));
             var regex = expression.Value;
-            observed = regex.MatchTimeout;
+            Assert.Equal(TimeSpan.FromMilliseconds(100), regex.MatchTimeout);
             Assert.Matches(regex, "unit");
             // Delay one ordinary match so the BCL runner observes its actual deadline.
             expression.Value = new DelayedMatch(regex);
@@ -158,6 +158,51 @@ public sealed class LifetimeTests(ITestOutputHelper output)
         Assert.Equal(UcumErrorCode.ResourceLimit, failure.Error!.Code);
         Assert.Equal("ResourceLimit", Assert.Throws<InvalidOperationException>(() => failure.Value).Message);
         Assert.Equal(UcumErrorCode.SessionFaulted, plan.ConvertBatch([]).Error!.Code);
+    }
+
+    [Theory]
+    [InlineData("/unit/g")]
+    [InlineData("new RegExp('unit', 'g')")]
+    public void OriginalMatcherChecksItsDeadlineDuringReplacement(string expression)
+    {
+        var (plan, engine) = QualifyOriginalMatcher(expression);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.False(engine.IsAlive);
+        Assert.Equal(UcumErrorCode.SessionFaulted, plan.Convert(0).Error!.Code);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (UcumPlan, WeakReference) QualifyOriginalMatcher(string expression)
+    {
+        WeakReference? engineReference = null;
+        var session = UcumSession.Initialize(default, (engine, _) => engineReference ??= new WeakReference(engine));
+        var plan = session.Compile("g", "mg").Value;
+        TimeSpan? thrownTimeout = null;
+        session.Boundary = (engine, _) =>
+        {
+            // The BCL keeps one runner deadline across the two matches of Replace.
+            // A test-only replacement callback lets that deadline pass between ordinary words.
+            var pattern = Assert.IsType<JsRegExp>(engine.Evaluate(expression));
+            Assert.Equal(TimeSpan.FromMilliseconds(100), pattern.Value.MatchTimeout);
+            engine.SetValue("qualificationPattern", pattern);
+            engine.SetValue("waitForDeadline", new Action(() => Thread.Sleep(160)));
+            try { engine.Evaluate("'unit unit'.replace(qualificationPattern, () => { waitForDeadline(); return 'g'; })"); }
+            catch (RegexMatchTimeoutException ex)
+            {
+                thrownTimeout = ex.MatchTimeout;
+                throw;
+            }
+        };
+        var result = plan.Convert(0);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), thrownTimeout);
+        Assert.Equal(UcumErrorCode.ResourceLimit, result.Error!.Code);
+        Assert.Null(result.Error.InputRole);
+        Assert.Null(result.Error.ValueIndex);
+        Assert.Equal("ResourceLimit", Assert.Throws<InvalidOperationException>(() => result.Value).Message);
+        Assert.Equal(UcumErrorCode.SessionFaulted, session.Compile("m", "cm").Error!.Code);
+        return (plan, engineReference!);
     }
 
     private sealed class DelayedMatch : Regex

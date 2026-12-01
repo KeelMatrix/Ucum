@@ -4,9 +4,9 @@ internal static class CodeLimits
 {
     internal static UcumErrorCode? Check(string code)
     {
-        if (code.Length > 256) return UcumErrorCode.CodeLimitExceeded;
         if (code.Length == 0) return UcumErrorCode.InvalidCode;
         if (code.IndexOf('{') >= 0 || code.IndexOf('}') >= 0) return UcumErrorCode.UnsupportedAnnotations;
+        if (code.Length > 256) return UcumErrorCode.CodeLimitExceeded;
         bool bracket = false;
         int depth = 0;
         for (int i = 0; i < code.Length; i++)
@@ -35,7 +35,9 @@ internal static class CodeLimits
                         magnitude = Math.Min(31, magnitude * 10 + code[++i] - '0');
                     int previous = start - 1;
                     if (previous >= 0 && code[previous] is '+' or '-') previous--;
-                    if (previous >= 0 && code[previous] is not ('.' or '/' or '(') && magnitude > 30)
+                    bool factor = previous < 0 || code[previous] is '.' or '/' or '(';
+                    if (factor && magnitude == 0) return UcumErrorCode.InvalidCode;
+                    if (!factor && magnitude > 30)
                         return UcumErrorCode.CodeLimitExceeded;
                 }
             }

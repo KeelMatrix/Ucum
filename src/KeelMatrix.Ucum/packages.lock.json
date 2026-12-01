@@ -4,7 +4,7 @@
     ".NETStandard,Version=v2.0": {
       "Acornima": {
         "type": "Direct",
-        "requested": "[1.9.2, 2.0.0)",
+        "requested": "[1.9.2, 1.9.2]",
         "resolved": "1.9.2",
         "contentHash": "Nze/Lev8jf+ZB42rVb77pMyiwupDItiZyG7kWdP5O254nXt+EmJSgA8uGya72FjoxAyJ7/1TUqafvPrBlQiWsw==",
         "dependencies": {
@@ -14,7 +14,7 @@
       },
       "Jint": {
         "type": "Direct",
-        "requested": "[4.18.2, 5.0.0)",
+        "requested": "[4.18.2, 4.18.2]",
         "resolved": "4.18.2",
         "contentHash": "ApG1uckFhwSYlVzIH0zjew6tR6qtk2eYkqkQ4iVksKakDzhTzydnPs3ai/3/Fit3o7keZtW7BIGjNJGzkQYM3Q==",
         "dependencies": {
@@ -70,13 +70,13 @@
     "net8.0": {
       "Acornima": {
         "type": "Direct",
-        "requested": "[1.9.2, 2.0.0)",
+        "requested": "[1.9.2, 1.9.2]",
         "resolved": "1.9.2",
         "contentHash": "Nze/Lev8jf+ZB42rVb77pMyiwupDItiZyG7kWdP5O254nXt+EmJSgA8uGya72FjoxAyJ7/1TUqafvPrBlQiWsw=="
       },
       "Jint": {
         "type": "Direct",
-        "requested": "[4.18.2, 5.0.0)",
+        "requested": "[4.18.2, 4.18.2]",
         "resolved": "4.18.2",
         "contentHash": "ApG1uckFhwSYlVzIH0zjew6tR6qtk2eYkqkQ4iVksKakDzhTzydnPs3ai/3/Fit3o7keZtW7BIGjNJGzkQYM3Q==",
         "dependencies": {
