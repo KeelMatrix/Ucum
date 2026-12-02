@@ -23,7 +23,8 @@ $contract = @('build/package_contract.py')
 if ($ReleaseTag) { $contract += @('--tag', $ReleaseTag) }
 Invoke-Checked $python $contract
 Invoke-Checked $python @('build/test_contract.py')
-Invoke-Checked dotnet @('restore','KeelMatrix.Ucum.slnx','--locked-mode')
+Invoke-Checked dotnet @('restore','KeelMatrix.Ucum.slnx','--locked-mode','--force',
+    '--configfile','NuGet.Config','-p:NuGetAudit=true')
 Invoke-Checked dotnet @('format','KeelMatrix.Ucum.slnx','--no-restore','--verify-no-changes')
 Invoke-Checked dotnet @('build','KeelMatrix.Ucum.slnx','-c','Release','--no-restore')
 foreach ($major in $HostMajor) {

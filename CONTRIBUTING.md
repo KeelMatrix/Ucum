@@ -2,6 +2,8 @@
 
 Install the SDK selected in `global.json`, the .NET 10 and 11 runtimes, PowerShell 7 and Python 3. Set `KEELMATRIX_NO_TELEMETRY=1` and run `pwsh ./build/validate.ps1` from the repository root. For a development checkout without a root `icon.png`, run `pwsh ./build/validate.ps1 -PreBrand`. It produces engineering artifacts only.
 
+Every push to `main` runs shipping validation on Windows x64, Linux x64 and macOS arm64. Each runner audits the locked dependencies against NuGet.org, tests both library assets on .NET 10 and 11, inspects the package and symbols, and installs the package in a clean consumer. NuGet audit warnings fail the restore.
+
 Keep public API changes in the source and API baseline together. Requalify the strict admission corpus, conversion values, lifetime, deadlines and notices when updating NIH, Jint or Acornima. The unchanged JavaScript distribution must match the hash in the shipping project. Update the dependency inventory and lock files together.
 
 For a release, the tag, evaluated package version, dated changelog heading (`## [x.y.z] - YYYY-MM-DD`) and install examples must agree. For 0.1.0, put a single `### Added` heading and one flat unordered list of descriptive items in the release entry. Use ordinary Markdown. Raw HTML is limited to comments, and front matter is unsupported.

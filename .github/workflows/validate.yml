@@ -1,5 +1,7 @@
 name: Validate package
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       pre_brand:
