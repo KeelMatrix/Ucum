@@ -8,9 +8,21 @@ import tempfile
 import unittest
 from pathlib import Path
 from zipfile import ZipFile
-from package_contract import PACKAGE, URL, NOTICE_PATHS, inspect_notices, validate_source, validate_ignores
+from package_contract import (PACKAGE, URL, NOTICE_PATHS, inspect_notices, validate_source,
+                              validate_ignores, validate_release_inputs)
 from release_docs import render_documents, validate_tag
 from pack_dependencies import DEPENDENCIES, consumer_graph
+
+
+FINAL_NOTES = "## [0.1.0] - 2026-01-01\n\n### Added\n\n- Convert units.\n"
+FINAL_README = "## Install\n\n```shell\ndotnet add package KeelMatrix.Ucum --version 0.1.0\n```\n"
+FIRST_RELEASE_MARKERS = (
+    ("unreleased badge", "![Status: Unreleased](https://img.shields.io/badge/Status-Unreleased-yellow)"),
+    ("development notice", "> [!IMPORTANT]\n> This project is currently under active development and has not yet\n"
+                           "> been released. The NuGet package is not available at this time.\n"
+                           "> Installation instructions are provided in anticipation of the first\n> public release."),
+    ("installation heading", "## Installation (Coming Soon)"),
+)
 
 
 class ContractTests(unittest.TestCase):
@@ -143,13 +155,15 @@ class ContractTests(unittest.TestCase):
                         validate_tag(*args)
 
     def test_tag_entry_stops_on_invalid_documents_before_restore(self):
-        notes = "## [0.1.0] - 2026-01-01\n\n### Added\n\n- Convert units.\n"
-        readme = "## Install\n\n```shell\ndotnet add package KeelMatrix.Ucum --version 0.1.0\n```\n"
+        notes = FINAL_NOTES
+        readme = FINAL_README
         conflict = "\n## Example\n\n```shell\ndotnet package add KeelMatrix.Ucum@0.2.0\n```\n"
         console = "\n## Visual Studio\n\n```powershell\nInstall-Package KeelMatrix.Ucum -Version 0.2.0\n```\n"
         supported = "\n## Another project\n\n```sh\ndotnet package add KeelMatrix.Ucum@0.1.0 --project App.csproj\n```\n"
         packed = Path("src", PACKAGE, "README.md")
         root_doc = Path("README.md").read_text(encoding="utf-8")
+        for label, marker in FIRST_RELEASE_MARKERS:
+            root_doc = root_doc.replace(marker, "## Install" if label == "installation heading" else "")
         packed_doc = packed.read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -169,6 +183,8 @@ class ContractTests(unittest.TestCase):
                     ("packed README.md", notes, readme, readme + conflict),
                     ("README.md", notes, root_doc + console, packed_doc),
                     ("packed README.md", notes, root_doc, packed_doc + console),
+                    *(("README.md", notes, marker + "\n\n" + root_doc, packed_doc)
+                      for _, marker in FIRST_RELEASE_MARKERS),
                     (None, notes, root_doc + supported, packed_doc + supported)):
                 with self.subTest(expected=name, notes=changelog):
                     for path, text in (("CHANGELOG.md", changelog), ("README.md", repo_doc), (packed, package_doc)):
@@ -180,6 +196,33 @@ class ContractTests(unittest.TestCase):
                     self.assertNotEqual(0, result.returncode, result.stdout)
                     self.assertEqual(name is None, marker.exists(), result.stdout)
                     self.assertIn("Package contract passed." if name is None else f"ValueError: {name}:", result.stdout)
+
+    def test_tag_reads_the_shipping_archive_after_pack(self):
+        # Keep the source README finalized throughout. Only the package entry varies.
+        with tempfile.TemporaryDirectory() as tmp:
+            original = Path.cwd()
+            try:
+                os.chdir(tmp)
+                source = Path("src", PACKAGE, "README.md")
+                source.parent.mkdir(parents=True)
+                source.write_text(FINAL_README, encoding="utf-8")
+                Path("README.md").write_text(FINAL_README, encoding="utf-8")
+                Path("CHANGELOG.md").write_text(FINAL_NOTES, encoding="utf-8")
+                directory = Path("packages")
+                directory.mkdir()
+                for label, marker in (*FIRST_RELEASE_MARKERS,
+                                      ("installation heading", "## Installation (**Coming Soon**)"),
+                                      (None, "> [!IMPORTANT]\n> Use exact unit codes.")):
+                    with self.subTest(marker=label):
+                        with ZipFile(directory / f"{PACKAGE}.0.1.0.nupkg", "w") as archive:
+                            archive.writestr("README.md", marker + "\n\n" + FINAL_README)
+                        if label:
+                            with self.assertRaisesRegex(ValueError, "packed README.md: remove the " + label):
+                                validate_release_inputs("0.1.0", "v0.1.0", directory)
+                        else:
+                            validate_release_inputs("0.1.0", "v0.1.0", directory)
+            finally:
+                os.chdir(original)
 
     def test_required_notices_are_independent_of_available_inputs(self):
         source = Path.cwd()

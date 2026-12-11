@@ -19,6 +19,21 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def require_final_readme(markdown, document, name):
+    # Check the committed markers and their visible text after Markdown formatting.
+    source = re.sub(r"(?m)^[ \t>]+", "", markdown)
+    visible = "\n".join(content(block) for block in document) if document is not None else ""
+    text = " ".join((source + "\n" + visible).casefold().split())
+    for label, marker in (
+        ("unreleased badge", "img.shields.io/badge/status-unreleased-yellow"),
+        ("unreleased badge", "![status: unreleased]"),
+        ("development notice", "this project is currently under active development and has not yet been released"),
+        ("development notice", "the nuget package is not available at this time"),
+        ("installation heading", "installation (coming soon)"),
+    ):
+        require(marker not in text, f"{name}: remove the {label} before release")
+
+
 def content(element):
     return "".join(element.itertext())
 

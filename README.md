@@ -1,10 +1,18 @@
 # KeelMatrix.Ucum
 
+![Status: Unreleased](https://img.shields.io/badge/Status-Unreleased-yellow)
+
 Validate supported UCUM unit pairs and convert bounded numeric batches locally using reusable conversion plans.
 
 Use it when an ingestion job receives different unit expressions and can reuse a converter across many values. One session loads the embedded NIH ucum-lhc 8.0.1 catalog into a managed JavaScript interpreter. This has a startup and memory cost. Conversions subsequently run in-process, offline, with binary64 rounding.
 
-## Install
+> [!IMPORTANT]
+> This project is currently under active development and has not yet
+> been released. The NuGet package is not available at this time.
+> Installation instructions are provided in anticipation of the first
+> public release.
+
+## Installation (Coming Soon)
 
 ```shell
 dotnet add package KeelMatrix.Ucum --version 0.1.0

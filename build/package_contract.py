@@ -8,7 +8,7 @@ import struct
 import subprocess
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
-from release_docs import render_documents, validate_tag
+from release_docs import render_documents, require_final_readme, validate_tag
 
 PACKAGE = "KeelMatrix.Ucum"
 URL = "https://github.com/KeelMatrix/Ucum"
@@ -83,6 +83,20 @@ def inspect_notices(archive, source):
         require(text and text in aggregate, "Full notice missing from distribution license: " + path)
 
 
+def validate_release_inputs(version, tag, directory):
+    root_readme = Path("README.md").read_text(encoding="utf-8")
+    if directory is None:
+        packed_readme = Path("src", PACKAGE, "README.md").read_text(encoding="utf-8")
+    else:
+        with ZipFile(directory / f"{PACKAGE}.{version}.nupkg") as archive:
+            packed_readme = archive.read("README.md").decode("utf-8")
+    notes = Path("CHANGELOG.md").read_text(encoding="utf-8")
+    changelog, root, packed = render_documents([notes, root_readme, packed_readme])
+    require_final_readme(root_readme, root, "README.md")
+    require_final_readme(packed_readme, packed, "packed README.md")
+    validate_tag(PACKAGE, version, tag, changelog, root, packed)
+
+
 def inspect_archives(directory, project, prebrand):
     version = project["PackageVersion"]
     base = f"{PACKAGE}.{version}."
@@ -146,9 +160,7 @@ if __name__ == "__main__":
     validate_source(json.loads(Path("keelmatrix.website.json").read_text(), object_pairs_hook=unique_keys, parse_float=Decimal), projects)
     validate_ignores()
     if args.tag:
-        docs = [Path("CHANGELOG.md"), Path("README.md"), Path("src", PACKAGE, "README.md")]
-        rendered = render_documents([path.read_text(encoding="utf-8") for path in docs])
-        validate_tag(PACKAGE, projects[PACKAGE]["PackageVersion"], args.tag, *rendered)
+        validate_release_inputs(projects[PACKAGE]["PackageVersion"], args.tag, args.packages)
     if args.packages:
         inspect_archives(args.packages, projects[PACKAGE], args.pre_brand)
     print("Package contract passed.")
